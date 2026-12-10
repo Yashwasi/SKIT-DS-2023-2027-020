@@ -1,0 +1,7 @@
+Column,DuckDB_Type,Nullable
+DateTime,TIMESTAMP,YES
+Diameter_mm,DOUBLE,YES
+Velocity_m_s,DOUBLE,YES
+Volume_mm3,DOUBLE,YES
+Condition,VARCHAR,YES
+SourceFile,VARCHAR,YES

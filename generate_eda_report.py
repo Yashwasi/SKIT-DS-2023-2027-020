@@ -59,7 +59,8 @@ con.execute(
     FROM read_csv_auto(
         '{csv_path}',
         sample_size = 100000,
-        strict_mode = false
+        strict_mode = false,
+        parallel = false
     )
     """
 )

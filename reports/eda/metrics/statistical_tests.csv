@@ -1,0 +1,5 @@
+Test,Statistic,p_value,Sample_N
+Kruskal_Wallis_Condition_Diameter_mm,11030.647860818333,0.0,204000
+Kruskal_Wallis_Condition_Velocity_m_s,33819.326412441704,0.0,204000
+Kruskal_Wallis_Condition_Volume_mm3,11030.647860818333,0.0,204000
+MannWhitneyU_Velocity_Diam_gt5_vs_le5,26394086.5,2.2521209482559072e-07,204000

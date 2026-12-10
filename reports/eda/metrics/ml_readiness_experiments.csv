@@ -1,0 +1,6 @@
+Experiment,Train_Rows,Test_Rows,R2,MAE,RMSE
+Target=Volume_mm3 | Features=[Diameter_mm] (HGBR - Formula Leakage),163200,40800,0.8550224854018501,0.07888908999482049,1.4631883109133677
+"Target=Volume_mm3 | Features=[Velocity_m_s] (Linear, No Diameter)",163200,40800,0.0004896333303784361,0.5532162059763961,3.8418778207477837
+"Target=Volume_mm3 | Features=[Velocity, Cond_ID, Intensity, Hour] (HGBR, No Diameter)",163200,40800,0.0060913528932238226,0.5575934108719383,3.8310968617669503
+"Target=Diameter_mm | Features=[Velocity, Cond_ID, Intensity, Hour] (HGBR, Random Split)",163200,40800,0.12312910109585129,0.1372574011184255,0.29743807086679347
+"Target=Diameter_mm | Features=[Velocity, Cond_ID, Intensity, Hour] (HGBR, Temporal Split)",144000,60000,-0.038050836424265766,0.15960582749433186,0.32605622378148225
