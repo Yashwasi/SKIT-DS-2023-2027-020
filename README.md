@@ -235,6 +235,86 @@ The original dataset is preserved. Large dataset files are not stored in this Gi
 
 # 
 
+## FastAPI Backend & PostgreSQL Integration
+
+The project includes a FastAPI REST backend (`api/main.py`) integrated with PostgreSQL 19 (`raindrop_db`) via SQLAlchemy ORM (`database/`).
+
+> **Note:** On this Windows PostgreSQL 19 environment, the database runs in standard PostgreSQL relational mode (the optional TimescaleDB extension is not installed for PG 19). Also note that `Volume_mm3` in the dataset follows the mathematical spherical formula $V = (\pi / 6) \times d^3$, so ML regression models approximate this known relationship while unsupervised clustering provides regime discovery.
+
+### Running the API Locally
+
+Ensure `.env` is configured from `.env.example` and PostgreSQL is running, then start the server from the repository root:
+
+```powershell
+python -m uvicorn api.main:app --reload --port 8000
+```
+
+Interactive Swagger API documentation is available at: `http://localhost:8000/docs`
+
+### Available Endpoints
+
+| Method | Endpoint | Purpose | Success Codes |
+|---|---|---|---|
+| `GET` | `/` | Project metadata and uptime | `200` |
+| `GET` | `/health` | Application liveness probe | `200` |
+| `GET` | `/health/database` | PostgreSQL connectivity and latency check | `200`, `503` |
+| `POST` | `/predict` | Volume prediction (formula + XGBoost) with DB audit log | `200`, `422` |
+| `POST` | `/predict/volume` | Compare formula, XGBoost, and PyTorch NN | `200`, `422` |
+| `POST` | `/predict/batch` | Batch volume prediction (max 1,000 drops) | `200`, `422` |
+| `GET` | `/predictions/history` | Paginated, date-filtered prediction audit history | `200`, `400`, `422`, `503` |
+| `POST` | `/observations` | Create a raindrop observation linked to a station | `201`, `400`, `422`, `503` |
+| `GET` | `/observations` | List observations (pagination, station, condition, date range) | `200`, `400`, `422`, `503` |
+| `GET` | `/observations/{observation_id}` | Retrieve a single observation by ID | `200`, `404`, `422`, `503` |
+| `PATCH` | `/observations/{observation_id}` | Partially update mutable observation fields | `200`, `400`, `404`, `422`, `503` |
+| `DELETE` | `/observations/{observation_id}` | Delete an observation record cleanly | `200`, `404`, `422`, `503` |
+| `GET` | `/models/info` | Loaded ML model metadata | `200` |
+| `POST` | `/validate` | Validate a single measurement row against physical bounds | `200`, `422` |
+| `GET` | `/dataset/stats` | Summary statistics from the local deduplicated dataset sample | `200`, `503` |
+
+### Example Requests & Responses
+
+**Create Observation (`POST /observations`):**
+
+```json
+{
+  "observed_at": "2026-12-06T09:30:00",
+  "station_id": "RD1_Foliated_Cedar",
+  "diameter_mm": 1.25,
+  "velocity_m_s": 4.10,
+  "volume_mm3": 1.02265,
+  "condition": "Foliated_Cedar1a_015",
+  "source_file": "RD1_EachDrop.csv"
+}
+```
+
+Response (`201 Created`):
+
+```json
+{
+  "observation_id": 1,
+  "observed_at": "2026-12-06T09:30:00",
+  "station_id": "RD1_Foliated_Cedar",
+  "diameter_mm": 1.25,
+  "velocity_m_s": 4.1,
+  "volume_mm3": 1.02265,
+  "condition": "Foliated_Cedar1a_015",
+  "source_file": "RD1_EachDrop.csv"
+}
+```
+
+**Query Prediction History (`GET /predictions/history?limit=10&offset=0`):**
+
+- Query params: `limit` (`1–500`, default `50`), `offset` (`>= 0`, default `0`), `start_time` (ISO 8601), `end_time` (ISO 8601).
+- Omits internal `client_ip` metadata from JSON responses.
+
+### Running Automated Tests
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+*(Database-backed unit tests also run isolated in-memory SQLite tests, while live PostgreSQL tests automatically skip if the local PostgreSQL server is offline).*
+
 # \## Repository
 
 # 

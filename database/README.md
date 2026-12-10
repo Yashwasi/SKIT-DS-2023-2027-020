@@ -127,12 +127,17 @@ docker run -d \
 
 ## 6. FastAPI Backend Integration
 
-### Database Health Check Endpoint
-The backend exposes `GET /health/database`:
-- **When online & connected:** Returns `HTTP 200 OK` with roundtrip query latency in ms and TimescaleDB extension version.
-- **When offline / unreachable:** Returns `HTTP 503 Service Unavailable` with structured diagnostic information (masking passwords) suitable for cloud probes.
+Start the API locally from the repository root:
+```powershell
+python -m uvicorn api.main:app --reload --port 8000
+```
+Interactive Swagger UI is served at `http://localhost:8000/docs`.
 
-Example Response (Connected):
+### Database Health Check Endpoint (`GET /health/database`)
+- **When online & connected:** Returns `HTTP 200 OK` with roundtrip query latency in ms and extension status (`timescaledb_extension: false` on native PG 19 Windows).
+- **When offline / unreachable:** Returns `HTTP 503 Service Unavailable` with structured diagnostic information (masking passwords).
+
+Example Response (Connected on PostgreSQL 19):
 ```json
 {
   "database": "postgresql",
@@ -143,10 +148,84 @@ Example Response (Connected):
   "status": "healthy",
   "is_connected": true,
   "latency_ms": 2.45,
-  "timescaledb_extension": true,
-  "timescaledb_version": "2.14.2",
+  "timescaledb_extension": false,
+  "timescaledb_version": null,
   "port_listening": true,
   "error": null
+}
+```
+
+### Observation Management Endpoints (`/observations`)
+
+| Method | Endpoint | Description | HTTP Status Codes |
+|---|---|---|---|
+| `POST` | `/observations` | Create a raindrop observation (verifies `station_id` FK exists) | `201`, `400`, `422`, `503` |
+| `GET` | `/observations` | List observations with pagination & filters (`station_id`, `condition`, `start_time`, `end_time`, `limit`, `offset`) | `200`, `400`, `422`, `503` |
+| `GET` | `/observations/{observation_id}` | Retrieve a single observation by primary ID | `200`, `404`, `422`, `503` |
+| `PATCH` | `/observations/{observation_id}` | Partially update mutable fields (`station_id`, `diameter_mm`, `velocity_m_s`, `volume_mm3`, `condition`, `source_file`) | `200`, `400`, `404`, `422`, `503` |
+| `DELETE` | `/observations/{observation_id}` | Delete an observation record cleanly without affecting parent station | `200`, `404`, `422`, `503` |
+
+*Design Note:* `observation_id` and `observed_at` are kept immutable on `PATCH` because `(observed_at, observation_id)` forms the composite primary key `pk_raindrop_obs` in `database/schema.sql`.
+
+Example `POST /observations` Request:
+```json
+{
+  "observed_at": "2026-12-06T09:30:00",
+  "station_id": "RD1_Foliated_Cedar",
+  "diameter_mm": 1.25,
+  "velocity_m_s": 4.10,
+  "volume_mm3": 1.02265,
+  "condition": "Foliated_Cedar1a_015",
+  "source_file": "RD1_EachDrop.csv"
+}
+```
+
+Example `GET /observations?station_id=RD1_Foliated_Cedar&limit=2&offset=0` Response (`200 OK`):
+```json
+{
+  "total": 1,
+  "limit": 2,
+  "offset": 0,
+  "items": [
+    {
+      "observation_id": 1,
+      "observed_at": "2026-12-06T09:30:00",
+      "station_id": "RD1_Foliated_Cedar",
+      "diameter_mm": 1.25,
+      "velocity_m_s": 4.1,
+      "volume_mm3": 1.02265,
+      "condition": "Foliated_Cedar1a_015",
+      "source_file": "RD1_EachDrop.csv"
+    }
+  ]
+}
+```
+
+### Prediction History Endpoint (`GET /predictions/history`)
+Retrieves recent inference audit records stored in `prediction_audit_logs` (newest first):
+- **Query Parameters:** `limit` (`1–500`, default `50`), `offset` (`>= 0`, default `0`), `start_time` (ISO 8601), `end_time` (ISO 8601).
+- **Status Codes:** `200 OK`, `400 Bad Request` (invalid date range), `422 Unprocessable Entity` (invalid pagination params), `503 Service Unavailable` (database offline).
+- **Privacy:** Internal `client_ip` values are intentionally omitted from the public response schema.
+
+Example Response (`200 OK`):
+```json
+{
+  "total": 1,
+  "limit": 50,
+  "offset": 0,
+  "items": [
+    {
+      "request_id": 25,
+      "requested_at": "2026-12-10T13:10:00Z",
+      "input_diameter_mm": 1.1,
+      "input_velocity_m_s": 3.2,
+      "formula_volume_mm3": 0.69690997,
+      "xgb_volume_mm3": 0.67123456,
+      "nn_volume_mm3": null,
+      "cluster_assigned": null,
+      "latency_ms": 2.41
+    }
+  ]
 }
 ```
 
@@ -161,6 +240,6 @@ python -m unittest tests/test_database.py
 
 Run entire project test suite:
 ```bash
-python -m unittest discover tests
+python -m unittest discover -s tests -v
 ```
-*(Tests requiring a live database are decorated with `@unittest.skipIf(...)` and automatically skip when PostgreSQL is offline).*
+*(Tests requiring a live database are decorated with `@unittest.skipIf(...)` or `self.skipTest(...)` and automatically skip when PostgreSQL is offline).*
